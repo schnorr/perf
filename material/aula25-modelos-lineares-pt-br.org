@@ -352,7 +352,8 @@ x_{\mathrm{IB}} = \begin{cases} 1 & \text{se InfiniBand} \\ 0 & \text{se Etherne
 
 #+latex: \vfill\pause
 
-- \( b_2 \): diferença *Infiniband -- Ethernet*, para o mesmo tamanho
+- Nível de referência: *Ethernet* (\( x_{\mathrm{IB}} = 0 \)), absorvido em \( b_0 \)
+- \( b_2 \): diferença *InfiniBand -- Ethernet*, para o mesmo tamanho
 - Com 3 níveis (=O0=, =O2=, =O3=): \( x_{O2}, x_{O3} \), referência =O0=
 
 #+latex: \pause
@@ -367,24 +368,41 @@ espaçamento que não existem. Use =factor()=.
 * Preditores categóricos em R
 
 #+begin_src R :exports code
-df$rede <- factor(df$rede)        # níveis: Ethernet, InfiniBand
-levels(df$rede)                   # o 1o nível é a referência
-df$rede <- relevel(df$rede, ref = "InfiniBand")  # trocar referência
-model.matrix(~ tamanho + rede, df)[c(1, 4, 7), ]
+dr$rede <- factor(dr$rede)        # níveis: "Ethernet" "InfiniBand"
+model.matrix(~ tamanho + rede, dr)[c(1, 4, 7, 10), ]
 #+end_src
 
-#+begin_src text :exports code
-  (Intercept) tamanho redeInfiniBand
-1           1       0              0
-4           1       0              1
-7           1       8              0
-#+end_src
+#+begin_export latex
+\begin{center}\small
+\begin{tabular}{rl@{\quad$\to$\quad}ccc}
+\multicolumn{2}{c}{\emph{dados}} & \multicolumn{3}{c}{\emph{matriz $X$ montada pelo R}} \\
+tamanho & rede & \texttt{(Intercept)} & \texttt{tamanho} & \texttt{redeInfiniBand} \\ \hline
+0 & Ethernet   & 1 & 0 & 0 \\
+0 & InfiniBand & 1 & 0 & 1 \\
+8 & Ethernet   & 1 & 8 & 0 \\
+8 & InfiniBand & 1 & 8 & 1 \\
+\end{tabular}
+\end{center}
+#+end_export
 
 #+latex: \vfill\pause
 
-- O R cria as indicadoras automaticamente (contrastes de tratamento)
-- Os coeficientes aparecem como =redeInfiniBand=, =flagO2=, =flagO3= ...
-- Cada um é lido como *diferença em relação ao nível de referência*
+Uma coluna de \( X \) para cada coeficiente:
+- =(Intercept)=: só 1s \( \to b_0 \); =tamanho=: copiado como está \( \to b_1 \)
+- =redeInfiniBand=: a indicadora \( x_{\mathrm{IB}} \to b_2 \).
+  Não há coluna =redeEthernet=: Ethernet é a referência
+
+#+latex: \vfill\pause
+
+Multiplicando cada linha por \( (b_0, b_1, b_2) \):
+- Ethernet: \( b_0 + b_1\,\mathrm{tamanho} \)
+- InfiniBand: \( (b_0 + b_2) + b_1\,\mathrm{tamanho} \)
+  \( \Rightarrow \) \( b_2 \) é a diferença em relação à referência
+
+#+latex: \vfill\pause
+
+=relevel(dr$rede, ref = "InfiniBand")= troca a referência: a coluna
+passa a ser =redeEthernet= (e \( b_2 \) muda de sinal)
 
 * Interações
 
@@ -393,7 +411,7 @@ nível do outro (Jain, cap. 16)
 
 #+latex: \vfill\pause
 
-Modelo aditivo (sem interação):
+Modelo aditivo (sem interação, =tempo ~ tamanho + rede=):
 \[
 \mathrm{tempo} = b_0 + b_1\,\mathrm{tamanho} + b_2\, x_{\mathrm{IB}}
 \]
@@ -444,7 +462,7 @@ Multiple R-squared:  0.9965,	Adjusted R-squared:  0.9963
 - Ethernet: latência \( \approx 50{,}8\,\mu s \), \( 0{,}81\,\mu s/\mathrm{KiB} \) (\( \approx 1{,}2 \) GB/s)
 - InfiniBand: latência \( \approx 50{,}8 - 48{,}7 = 2{,}1\,\mu s \),
   \( 0{,}81 - 0{,}71 = 0{,}10\,\mu s/\mathrm{KiB} \) (\( \approx 10 \) GB/s)
-- A interação é altamente significativa: o aditivo é inadequado
+- A interação é altamente significativa: o modelo aditivo é inadequado
 
 #+latex: \vfill\pause
 
@@ -509,7 +527,7 @@ X^\top X = 4 I \quad\Rightarrow\quad \hat\beta = \tfrac{1}{4} X^\top y
 - Ortogonalidade: as estimativas de cada efeito *não dependem* de quais
   outros termos estão no modelo
 
-* Alocação de variação (\( \approx \) ANOVA) em um slide
+* Alocação de variação (\( \approx \) ANOVA)
 
 Variação total: \( SST = \sum_i (y_i - \bar y)^2 \).
 No 2^k, cada efeito explica \( 2^k q_j^2 \):
@@ -551,11 +569,13 @@ Residuals  8   46.7     5.8
 
 #+latex: \vfill\pause
 
-- Coeficientes estimados: \( 38{,}8 + 18{,}8\,x_A + 10{,}8\,x_B + 3{,}4\,x_A x_B \)
-  (erro-padrão 0,70 para todos --- ortogonalidade!)
+- Efeitos a partir da tabela (\( N = 12 \)): \( q_j = \sqrt{SS_j / 12} \)
+  \( \Rightarrow \) \( q_A = 18{,}8;\ q_B = 10{,}8;\ q_{AB} = 3{,}4 \)
+- Erro-padrão \( \sqrt{5{,}8 / 12} = 0{,}70 \) para todos --- ortogonalidade!
 - A interação explica pouco (\( \approx 2\% \)), mas é distinguível do ruído
 - Projeto de experimentos e regressão são *o mesmo ferramental*;
-  o DoE escolhe \( X \) de forma inteligente (aula 9)
+  o DoE escolhe as linhas de \( X \), a matriz do modelo (quais
+  configurações executar), para que as colunas sejam ortogonais (aula 9)
 
 * Transformações: efeitos multiplicativos
 
@@ -623,37 +643,11 @@ log(n)        2.35046   2.481515
   contém o 3 ``teórico'' do algoritmo \( O(n^3) \)!
 - Nessa faixa de \( n \), custos fixos e \( O(n^2) \) (lançar o
   processo, alocar e inicializar matrizes) e efeitos de cache pesam
-- \( \hat a = e^{-17{,}5} \): só tem sentido junto com a unidade (s)
 
 #+latex: \vfill\pause
 
 O modelo de potência é um *resumo empírico* para a faixa medida ---
 extrapolar para \( n = 10\,000 \) seria arriscado
-
-* =mmul=: uma indicadora com dados reais
-
-Matrizes com \( n \) potência de 2 (128, 256, 512, 1024) causam
-conflitos na cache? Indicadora =pot2=:
-
-#+begin_src R :exports code
-dm$pot2 <- (log2(dm$n) %% 1 == 0)
-summary(lm(log(tempo) ~ log(n) + pot2, data = dm))
-#+end_src
-
-#+begin_src text :exports code
-            Estimate Std. Error t value Pr(>|t|)
-(Intercept) -17.9175     0.2286  -78.38  < 2e-16 ***
-log(n)        2.4709     0.0349   70.82  < 2e-16 ***
-pot2TRUE      0.2169     0.0549    3.95  0.00011 ***
-#+end_src
-
-#+latex: \vfill\pause
-
-- Em escala log, os coeficientes são *multiplicativos*:
-  \( e^{0{,}217} \approx 1{,}24 \) \( \Rightarrow \) potências de 2 são
-  \( \approx 24\% \) mais lentas, a \( n \) igual
-- Retransformar: \( e^{\widehat{\log t}} \) estima a *mediana* /
-  média geométrica, não a média aritmética de \( t \)
 
 * Heterocedasticidade
 
@@ -684,61 +678,12 @@ lm(y ~ x + I(x^2), data = dh, weights = 1 / x^2)  # x^2: 0.0131 (EP 0.0025)
 
 - *Replicar mais onde há mais variabilidade* e usar as médias
   - Só espalhar mais pontos distintos na região ruidosa *não* resolve
-    (exemplo do SMPE: o \( R^2 \) piora)
   - Réplicas no mesmo ponto + média reduzem a variância *daquele* ponto
 
 #+latex: \vfill\pause
 
 - Às vezes a heterocedasticidade indica um *fator esquecido*
   (ex.: duas máquinas misturadas, frequência variável do processador)
-
-* Regressão polinomial
-
-Quando a relação é curva, podemos acrescentar potências de \( x \):
-#+begin_src R :exports code
-lm(y ~ x + I(x^2), data = df)   # coeficientes "crus"
-lm(y ~ poly(x, 2), data = df)   # polinômios ortogonais: mesmo ajuste
-#+end_src
-
-#+latex: \vfill\pause
-
-- Ainda é um modelo *linear* (nos parâmetros)
-- \( x \) e \( x^2 \) são muito correlacionados; =poly()= gera colunas
-  ortogonais \( \Rightarrow \) estimativas mais estáveis
-- Mas: quanto maior o grau, maior a tentação...
-
-#+latex: \vfill\pause
-
-** Jain (cap. 15): regressão curvilínea                            :B_block:
-:PROPERTIES:
-:BEAMER_env: block
-:END:
-Prefira um modelo derivado do conhecimento do sistema (ex.: latência
-mais tamanho/banda; \( a\, n^3 \)) a um polinômio de grau alto escolhido
-``porque ajusta melhor''
-
-* Sobreajuste (/overfitting/)
-
-12 pontos de uma relação *linear* + ruído, ajustados com graus 1, 2 e 7:
-
-#+latex: \begin{columns}\begin{column}{.55\linewidth}
-#+attr_latex: :width \linewidth
-[[file:pdf_babel/a25_overfit.pdf]]
-#+latex: \end{column}\begin{column}{.43\linewidth}
-#+latex: {\small
-| grau | \( R^2 \) | \( R^2_{aj} \) |  AIC |
-|------+-----------+----------------+------|
-|    1 |     0,951 |          0,946 | 19,9 |
-|    2 |     0,952 |          0,941 | 21,7 |
-|    7 |     0,960 |          0,889 | 29,6 |
-#+latex: }
-
-#+latex: \medskip
-
-- \( R^2 \) *sempre* aumenta com mais termos
-- O grau 7 ``persegue'' o ruído: interpola mal entre os pontos e
-  extrapola de forma absurda
-#+latex: \end{column}\end{columns}
 
 * Parcimônia
 
@@ -767,56 +712,6 @@ Um modelo deve ser tão simples quanto possível, mas não mais simples.
 Parcimônia também no experimento: em vez de =y ~ (A+B+C)^2= com
 efeitos fracos, ajuste =y ~ A + B:C= se a análise apontar só esses termos
 (menos parâmetros \( \Rightarrow \) erros-padrão menores)
-
-* Comparando modelos
-
-\( R^2 \) ajustado: penaliza o número de parâmetros \( p \)
-\[
-R^2_{aj} = 1 - (1 - R^2)\,\frac{n - 1}{n - p - 1}
-\]
-
-#+latex: \vfill\pause
-
-AIC (critério de informação de Akaike): \( -2\log L + 2p \),
-*menor é melhor*; =AIC(m1, m2)=
-
-#+latex: \vfill\pause
-
-Teste F entre modelos *aninhados* (um é caso particular do outro):
-#+begin_src R :exports code
-m1 <- lm(y ~ x, data = do); m7 <- lm(y ~ poly(x, 7), data = do)
-anova(m1, m7)
-#+end_src
-
-#+begin_src text :exports code
-  Res.Df    RSS Df Sum of Sq      F Pr(>F)
-1     10 2.2318
-2      4 1.8416  6   0.39018 0.1412 0.9814
-#+end_src
-
-- \( p = 0{,}98 \): os 6 termos extras não melhoram nada \( \Rightarrow \) fique com =m1=
-
-* Multicolinearidade (brevemente)
-
-Quando duas (ou mais) variáveis explicativas são muito correlacionadas
-- Ex.: \( n \) e \( n^2 \); nº de instruções e nº de acessos à memória;
-  tamanho do problema e nº de processos num estudo de /weak scaling/
-
-#+latex: \vfill\pause
-
-Sintomas (Jain, cap. 15)
-- Erros-padrão grandes, coeficientes com sinais ``absurdos''
-- Modelo significativo como um todo (teste F), mas nenhum
-  coeficiente individualmente significativo
-- Estimativas mudam muito ao incluir/remover uma variável
-
-#+latex: \vfill\pause
-
-O que fazer
-- Verificar =cor()= entre pares de preditores antes de ajustar
-- Remover uma das variáveis redundantes, ou combiná-las
-- Polinômios: usar =poly()= ou centrar \( x \)
-- *Melhor ainda:* projetar o experimento com fatores ortogonais (2^k!)
 
 * Quando nada linear serve: LOESS
 
